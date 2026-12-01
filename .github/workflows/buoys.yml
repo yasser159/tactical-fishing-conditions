@@ -26,8 +26,23 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-      - run: node src/cli.js out/buoys.json
-      # The data branch holds the newest file and nothing else: one commit, replaced every hour.
+      # Start from what is published, so a source that can't be read keeps its last good file.
+      - name: Fetch the published files
+        run: |
+          mkdir -p out
+          for file in buoys.json temps.json; do
+            code=$(curl -sS -o "out/$file.new" -w '%{http_code}' "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/$file")
+            case "$code" in
+              200) mv "out/$file.new" "out/$file" ;;
+              404) rm -f "out/$file.new" ;;
+              *) echo "published $file: HTTP $code"; exit 1 ;;
+            esac
+          done
+      - name: Read the sources
+        id: read
+        continue-on-error: true
+        run: node src/cli.js out
+      # The data branch holds the newest files and nothing else: one commit, replaced every hour.
       - name: Publish to the data branch
         working-directory: out
         env:
@@ -36,7 +51,7 @@ jobs:
           git init -q -b data
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add buoys.json
+          git add -- *.json
           git commit -q -m "buoy readings"
           git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
       # GitHub switches off timers in public repos after 60 days without activity; enabling it again resets that.
@@ -44,3 +59,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/buoys.yml/enable"
+      - name: Show red when a source failed
+        if: steps.read.outcome == 'failure'
+        run: exit 1

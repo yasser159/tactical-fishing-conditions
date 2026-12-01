@@ -1,12 +1,12 @@
 {
   "name": "tactical-fishing-conditions",
-  "version": "0.1.0",
-  "description": "Hourly moored buoy readings off the BC coast, as one small JSON file",
+  "version": "0.2.0",
+  "description": "Hourly buoy readings and water temperatures for BC, as small JSON files",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test",
-    "buoys": "node src/cli.js out/buoys.json"
+    "conditions": "node src/cli.js out"
   }
 }
