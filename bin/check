@@ -1,0 +1,5 @@
+#!/bin/sh
+# Everything that must pass before this is pushed.
+set -e
+cd "$(dirname "$0")/.."
+npm test

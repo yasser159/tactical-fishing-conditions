@@ -1,0 +1,46 @@
+name: buoys
+
+# Buoys report at five past the hour; this runs at twenty past (GitHub may start it later than that).
+on:
+  schedule:
+    - cron: '20 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write # the data branch
+  actions: write # keeps its own timer on, see the last step
+
+concurrency:
+  group: buoys
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: node src/cli.js out/buoys.json
+      # The data branch holds the newest file and nothing else: one commit, replaced every hour.
+      - name: Publish to the data branch
+        working-directory: out
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add buoys.json
+          git commit -q -m "buoy readings"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+      # GitHub switches off timers in public repos after 60 days without activity; enabling it again resets that.
+      - name: Keep the timer on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/buoys.yml/enable"
